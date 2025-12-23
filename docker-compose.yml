@@ -1,0 +1,59 @@
+version: '3.8'
+
+services:
+  # Laravel Application
+  laravel-app:
+    build:
+      context: ./laravel-app
+      dockerfile: Dockerfile
+    container_name: laravel-app
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      - APP_ENV=local
+      - APP_DEBUG=true
+      - ML_SERVICE_URL=http://ml-service:8001
+      - ML_SERVICE_TIMEOUT=60
+    volumes:
+      - laravel-storage:/var/www/html/storage/app/public
+    depends_on:
+      - ml-service
+    networks:
+      - ml-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/up"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  # Python ML Service
+  ml-service:
+    build:
+      context: ./ml-service
+      dockerfile: Dockerfile
+    container_name: ml-service
+    restart: unless-stopped
+    ports:
+      - "8001:8001"
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - ml-models:/app/models
+    networks:
+      - ml-network
+    deploy:
+      resources:
+        limits:
+          memory: 4G
+        reservations:
+          memory: 2G
+
+networks:
+  ml-network:
+    driver: bridge
+
+volumes:
+  laravel-storage:
+  ml-models:
